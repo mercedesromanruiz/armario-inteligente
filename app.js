@@ -334,7 +334,10 @@ const gh=(()=>{
   }
   const ruta=p=>`contents/${p.split('/').map(encodeURIComponent).join('/')}`;
   const dir=()=>(cfg().carpeta||'armario-inteligente').replace(/^\/+|\/+$/g,'');
-  const refq=()=>'?ref='+encodeURIComponent(cfg().branch||'main');
+  // Solo se indica la rama si no es la principal del repositorio: así funciona también con un repositorio vacío
+  const rama=()=>{const c=cfg();return c.branch&&c.branch!==c.principal?c.branch:null};
+  const br=()=>rama()?{branch:rama()}:{};
+  const refq=()=>rama()?'?ref='+encodeURIComponent(rama()):'';
   async function leer(){
     const r=await api(ruta(dir()+'/armario.json')+refq());
     if(r.status===404)return {sha:null,datos:null};
@@ -377,20 +380,20 @@ const gh=(()=>{
     for(const f of pend){
       pinta(`Subiendo fotos ${++i} de ${pend.length}…`);
       const bl=await getFoto(f);if(!bl)continue;
-      const r=await api(ruta(`${dir()}/fotos/${f}.jpg`),{method:'PUT',body:{message:'Foto de prenda',content:await blobB64(bl),branch:cfg().branch||'main'}});
+      const r=await api(ruta(`${dir()}/fotos/${f}.jpg`),{method:'PUT',body:{message:'Foto de prenda',content:await blobB64(bl),...br()}});
       if(r.ok||r.status===422){sub.add(f);set(KS,[...sub])}else throw {gh:'http',status:r.status};
     }
     for(const f of get(KB,[])){
       try{
         const m=await api(ruta(`${dir()}/fotos/${f}.jpg`)+refq());
-        if(m.ok){const j=await m.json();await api(ruta(`${dir()}/fotos/${f}.jpg`),{method:'DELETE',body:{message:'Borrar foto',sha:j.sha,branch:cfg().branch||'main'}})}
+        if(m.ok){const j=await m.json();await api(ruta(`${dir()}/fotos/${f}.jpg`),{method:'DELETE',body:{message:'Borrar foto',sha:j.sha,...br()}})}
         set(KB,get(KB,[]).filter(x=>x!==f));
       }catch(e){if(e?.gh==='auth')throw e}
     }
     const cuerpo={app:'armario-inteligente',version:1,prendas:S.prendas,outfits:S.outfits,diario:S.diario,borrados:borrados()};
     const txt=JSON.stringify(cuerpo,null,1);
     if(sha&&get(KH,'')===txt)return 'igual';
-    const r=await api(ruta(dir()+'/armario.json'),{method:'PUT',body:{message:'Actualizar armario',content:textB64(txt),branch:cfg().branch||'main',...(sha?{sha}:{})}});
+    const r=await api(ruta(dir()+'/armario.json'),{method:'PUT',body:{message:'Actualizar armario',content:textB64(txt),...br(),...(sha?{sha}:{})}});
     if(r.status===409||r.status===422)return 'conflicto';
     if(!r.ok)throw {gh:'http',status:r.status};
     set(KH,txt);return 'ok';
@@ -433,6 +436,7 @@ const gh=(()=>{
     set(K,c);$('gMsg').textContent='Comprobando…';
     try{const r=await api('');if(!r.ok){$('gMsg').textContent=r.status===404?'No encuentro ese repositorio con este token.':`GitHub respondió ${r.status}.`;return}
       const j=await r.json();if(j.permissions&&!j.permissions.push){$('gMsg').textContent='El token no tiene permiso para escribir en ese repositorio.';return}
+      set(K,{...c,principal:j.default_branch||'main'});
     }catch(e){$('gMsg').textContent=e?.gh==='auth'?'GitHub no acepta ese token.':'No se pudo conectar con GitHub.';return}
     $('dG').close();toast('Conectado a GitHub');sincronizar(true);
   }
