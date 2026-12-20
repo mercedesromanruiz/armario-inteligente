@@ -81,13 +81,19 @@
     <div class="photo">
       <div class="ph" id="pPrev"></div>
       <div>
-        <label for="pFile" style="margin-top:0">Foto</label>
-        <input type="file" id="pFile" accept="image/*">
-        <p class="note" id="pAIs"></p>
+        <label class="filebtn pri" style="margin:0;color:#fff;border:0">Hacer foto o elegir<input type="file" id="pFile" accept="image/*"></label>
+        <div class="backup" style="margin-top:8px">
+          <button type="button" class="ghost" id="pFondo" hidden>Quitar fondo</button>
+          <button type="button" class="ghost" id="pVer" hidden>Ver original</button>
+          <button type="button" class="ghost" id="pBuscar">Buscar foto mejor</button>
+          <button type="button" class="ghost" id="pPegar" hidden>Pegar imagen</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="pAuto" checked> Quitar el fondo automáticamente</label>
+        <p class="note" id="pAIs" role="status"></p>
       </div>
     </div>
     <div class="f2">
-      <div><label for="pNom">Nombre</label><input id="pNom" required placeholder="Camisa vaquera"></div>
+      <div><label for="pNom">Nombre (opcional)</label><input id="pNom" placeholder="Si lo dejas vacío: tipo y color"></div>
       <div><label for="pCat">Categoría</label><select id="pCat"></select></div>
       <div><label for="pCol">Color</label><select id="pCol"></select></div>
       <div><label for="pTem">Temporada</label><select id="pTem"></select></div>

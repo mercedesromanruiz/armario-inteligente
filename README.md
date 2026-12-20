@@ -22,3 +22,7 @@ El token se guarda solo en el dispositivo donde lo escribes. Hay que repetir el 
 - `sw.js`: guarda la app para usarla sin conexión. Al publicar cambios, sube `VERSION`.
 - `manifest.webmanifest`, `icons/`: instalación.
 - `fonts/`: tipografías Syne e Inter (licencia SIL Open Font License).
+
+## Quitar el fondo de las fotos
+
+Se hace dentro del propio dispositivo con [@imgly/background-removal](https://github.com/imgly/background-removal-js) (licencia AGPL-3.0) y su modelo pequeño, guardado en `vendor/bg/`. La primera vez se descargan unos 65 MB; después funciona sin conexión. Ninguna foto sale del dispositivo para esto.

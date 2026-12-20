@@ -51,10 +51,12 @@ async function boot(){
 
 /* ---------- utilidades de prendas ---------- */
 const img=p=>(p?.fotoId&&fotoUrl[p.fotoId])||'';
-const ph=p=>{const s=img(p);return `<div class="ph">${s?`<img src="${esc(s)}" alt="${esc(p?.nombre)}" loading="lazy">`:HANGER}</div>`};
+const ph=p=>{const s=img(p);return `<div class="ph">${s?`<img src="${esc(s)}" alt="${esc(p?.nombre||(p?autoNombre(p):''))}" loading="lazy">`:HANGER}</div>`};
 const dotCss=n=>{const c=col(n);return c?(c[1].startsWith('#')?`background:${c[1]}`:`background:${c[1]}`):'background:transparent'};
 function usos(){const u={};for(const d of Object.values(S.diario))for(const i of(d.items||[]))u[i]=(u[i]||0)+1;return u}
-const prendasList=()=>Object.entries(S.prendas).map(([id,p])=>({id,...p})).sort((a,b)=>(b.creada||0)-(a.creada||0));
+const CORTO={top:'Top',camisa:'Camisa',punto:'Jersey',pantalon:'Pantalón',falda:'Falda',vestido:'Vestido',abrigo:'Abrigo',calzado:'Zapatos',bolso:'Bolso',acc:'Accesorio'};
+const autoNombre=p=>`${CORTO[p.categoria]||'Prenda'} ${(p.color||'').toLowerCase()}`.trim();
+const prendasList=()=>Object.entries(S.prendas).map(([id,p])=>({id,...p,nombre:p.nombre||autoNombre(p)})).sort((a,b)=>(b.creada||0)-(a.creada||0));
 function collage(ids){const ps=ids.map(i=>S.prendas[i]).filter(Boolean);const v=ps.slice(0,ps.length>4?6:4);const n=v.length<=1?'n1':v.length>4?'n3':'';return `<div class="col ${n}">${v.map(p=>ph(p)).join('')}</div>`}
 
 /* ---------- render ---------- */
@@ -147,20 +149,78 @@ function openP(id){
   edP=id||null;newBlob=null;delArm=false;const p=id?S.prendas[id]:{};
   $('dPt').textContent=id?'Editar prenda':'Nueva prenda';
   $('pPrev').innerHTML=ph(p).replace(/^<div class="ph">|<\/div>$/g,'');
-  $('pFile').value='';$('pAIs').textContent='';
+  $('pFile').value='';$('pAIs').textContent='';proc++;fotoOrig=null;fotoMej=null;$('pVer').hidden=true;$('pFondo').hidden=true;$('pPegar').hidden=true;$('pAuto').checked=autoFondo();
   $('pNom').value=p.nombre||'';$('pCat').value=p.categoria||'top';$('pCol').value=p.color||'Negro';$('pTem').value=p.temporada||TEMPS[0];
   $('pTie').value=p.tienda||'';$('pMar').value=p.marca||'';$('pMat').value=p.materiales||'';$('pPre').value=p.precio??'';$('pNot').value=p.notas||'';
   document.querySelectorAll('#pOca input').forEach(c=>c.checked=(p.ocasiones||[]).includes(c.value));
   $('pDel').hidden=!id;$('pDel').textContent='Eliminar';
   $('tiendas').innerHTML=[...new Set(Object.values(S.prendas).map(x=>x.tienda).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join('');
   $('dP').showModal();
+  if(id&&p.fotoId){const yo=proc;getFoto(p.fotoId).then(b=>{if(b&&yo===proc&&!fotoOrig){fotoOrig=b;$('pFondo').hidden=false}}).catch(()=>{})}
 }
-$('pFile').addEventListener('change',async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{newBlob=await resize(f,1000,.85)}catch{toast('No se pudo leer esa imagen');return}
-  $('pPrev').innerHTML=`<img src="${URL.createObjectURL(newBlob)}" alt="Vista previa">`;
-  try{const c=await colorDominante(newBlob);if(c){$('pCol').value=c;$('pAIs').textContent=`Color detectado: ${c.toLowerCase()}. Cámbialo si no acierta.`}}catch{}
+/* ---------- foto: quitar fondo y dejarla como de catálogo ---------- */
+let fotoOrig=null,fotoMej=null,usarMej=true,proc=0;
+const autoFondo=()=>{try{return localStorage.getItem('armario-auto-fondo')!=='0'}catch{return true}};
+function verFoto(){
+  const b=usarMej&&fotoMej?fotoMej:fotoOrig;newBlob=b;
+  if(b)$('pPrev').innerHTML=`<img src="${URL.createObjectURL(b)}" alt="Vista previa">`;
+  $('pVer').hidden=!fotoMej;$('pVer').textContent=usarMej?'Ver original':'Ver mejorada';
+}
+let bgMod=null;
+async function quitarFondo(blob,onp){
+  if(!bgMod)bgMod=await import('./vendor/bg-removal.mjs');
+  return bgMod.removeBackground(blob,{publicPath:new URL('vendor/bg/',location.href).href,model:'small',proxyToWorker:false,output:{format:'image/png'},progress:(k,c,t)=>onp&&onp(k,c,t)});
+}
+/* Recorta la prenda, la centra en un fondo limpio con una sombra suave y retoca la luz */
+async function componer(png){
+  const bmp=await createImageBitmap(png),w=bmp.width,h=bmp.height;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0);
+  const a=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;
+  for(let y=0;y<h;y+=2)for(let i=0;i<w;i+=2){if(a[(y*w+i)*4+3]>40){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0||(x1-x0)*(y1-y0)<w*h*.02)return null;
+  const bw=x1-x0+1,bh=y1-y0+1,W=900,H=1200,esc=Math.min(W*.82/bw,H*.82/bh),dw=bw*esc,dh=bh*esc;
+  const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');
+  const grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#f7f5f3');grad.addColorStop(1,'#ecE8e4');g.fillStyle=grad;g.fillRect(0,0,W,H);
+  const dx=(W-dw)/2,dy=(H-dh)/2;
+  g.save();g.shadowColor='rgba(40,20,30,.22)';g.shadowBlur=36;g.shadowOffsetY=18;g.filter='brightness(1.04) contrast(1.06) saturate(1.06)';
+  g.drawImage(c,x0,y0,bw,bh,dx,dy,dw,dh);g.restore();
+  return new Promise(r=>o.toBlob(r,'image/jpeg',.9));
+}
+async function mejorar(){
+  if(!fotoOrig)return;const yo=++proc,st=$('pAIs'),bt=$('pFondo');bt.disabled=true;
+  st.innerHTML='<span class="spin"></span>Quitando el fondo…';
+  try{
+    const png=await quitarFondo(fotoOrig,(k,c,t)=>{if(yo!==proc)return;if(k.startsWith('fetch')&&t)st.innerHTML=`<span class="spin"></span>Preparando el quitafondos (solo la primera vez): ${Math.round(c/t*100)}%`;else if(k.startsWith('compute'))st.innerHTML='<span class="spin"></span>Quitando el fondo…'});
+    if(yo!==proc)return;
+    const out=await componer(png);
+    if(!out){st.textContent='No he encontrado bien la prenda. Prueba con una foto sobre un fondo liso.';bt.disabled=false;return}
+    fotoMej=out;usarMej=true;verFoto();try{const c=await colorDominante(out);if(c)$('pCol').value=c}catch{}st.textContent='Fondo quitado. Puedes comparar con la original.';
+  }catch(e){console.error(e);if(yo===proc)st.textContent='No se pudo quitar el fondo en este dispositivo. Se guardará la foto original.'}
+  bt.disabled=false;
+}
+async function nuevaFoto(f){
+  try{fotoOrig=await resize(f,1000,.9)}catch{toast('No se pudo leer esa imagen');return}
+  fotoMej=null;usarMej=true;verFoto();$('pFondo').hidden=false;
+  try{const c=await colorDominante(fotoOrig);if(c)$('pCol').value=c}catch{}
+  if(autoFondo())mejorar();else $('pAIs').textContent='';
+}
+$('pFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)nuevaFoto(f)});
+$('pFondo').addEventListener('click',mejorar);
+$('pVer').addEventListener('click',()=>{usarMej=!usarMej;verFoto()});
+$('pAuto').addEventListener('change',e=>{try{localStorage.setItem('armario-auto-fondo',e.target.checked?'1':'0')}catch{}});
+/* Buscar una foto mejor en Google y pegarla */
+$('pBuscar').addEventListener('click',()=>{
+  const q=[$('pMar').value,$('pTie').value,$('pNom').value||autoNombre({categoria:$('pCat').value,color:$('pCol').value})].filter(Boolean).join(' ');
+  window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q),'_blank','noopener');
+  $('pAIs').textContent='Cuando encuentres una foto que te guste, mantenla pulsada (o clic derecho) y elige "Copiar imagen". Vuelve aquí y pulsa "Pegar imagen".';
+  $('pPegar').hidden=false;
 });
+async function pegarDe(items){for(const it of items){const t=(it.types||[]).find(x=>x.startsWith('image/'));if(t){return it.getType?await it.getType(t):null}}return null}
+$('pPegar').addEventListener('click',async()=>{
+  try{const items=await navigator.clipboard.read();const b=await pegarDe(items);if(b){nuevaFoto(b);return}$('pAIs').textContent='No hay ninguna imagen copiada. Copia la foto primero.'}
+  catch{$('pAIs').textContent='Tu navegador no me deja leer lo copiado. Guarda la foto en tu galería y elígela con el botón de Foto.'}
+});
+$('dP').addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();nuevaFoto(f)}});
 /* Color dominante: mira el centro de la foto, descarta el color del fondo (bordes) y busca el más parecido de la paleta */
 async function colorDominante(blob){
   const small=await resize(blob,80,.9),bmp=await createImageBitmap(small),c=document.createElement('canvas');
@@ -178,7 +238,7 @@ async function colorDominante(blob){
   return centro[0]?.[0]||null;
 }
 $('pSave').addEventListener('click',async()=>{
-  const nom=$('pNom').value.trim();if(!nom){$('pNom').focus();toast('Ponle un nombre');return}
+  const nom=$('pNom').value.trim();
   const old=edP?S.prendas[edP]:{},id=edP||uid();
   const o={...old,nombre:nom,categoria:$('pCat').value,color:$('pCol').value,temporada:$('pTem').value,tienda:$('pTie').value.trim(),marca:$('pMar').value.trim(),materiales:$('pMat').value.trim(),precio:$('pPre').value===''?null:+$('pPre').value,notas:$('pNot').value.trim(),ocasiones:[...document.querySelectorAll('#pOca input:checked')].map(c=>c.value),creada:old.creada||Date.now()};
   const btn=$('pSave');btn.disabled=true;btn.innerHTML='<span class="spin"></span>Guardando';
