@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Armario inteligente</title>
+<meta name="description" content="Tu armario en el bolsillo: cataloga tu ropa, crea outfits y apunta lo que te pones.">
+<meta name="theme-color" content="#3b1d3f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Armario">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Mi armario</h1>
+      <p id="sub">Cargando tu armario…</p>
+      <p id="sync" style="font-size:13px;margin-top:2px"></p>
+    </div>
+    <div class="acts">
+      <button class="pri" id="bAdd" type="button">+ Añadir prenda</button>
+      <button class="ghost hdbtn" id="bHoy" type="button">¿Qué me pongo hoy?</button>
+    </div>
+  </div>
+</header>
+<div class="banner install" id="inst" hidden><span id="instT"></span><button class="pri" type="button" id="bInst" hidden>Instalar app</button><button class="ghost" type="button" id="bInstX">Ahora no</button></div>
+<div class="banner" id="banner" hidden></div>
+<nav aria-label="Secciones">
+  <a href="#armario" data-t="armario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5a2 2 0 1 1 2 2c-1 0-2 .6-2 1.6V9l8.5 6.5c.8.6.4 1.9-.6 1.9H4.1c-1 0-1.4-1.3-.6-1.9L12 9"/></svg>Armario</a>
+  <a href="#outfits" data-t="outfits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3 4 5.5 5.5 9 7 8.3V21h10V8.3l1.5.7L20 5.5 16 3c-.6 1.4-2.1 2.2-4 2.2S8.6 4.4 8 3Z"/></svg>Outfits</a>
+  <a href="#ideas" data-t="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/><circle cx="12" cy="12" r="3"/></svg>Ideas</a>
+  <a href="#calendario" data-t="calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendario</a>
+  <a href="#estadisticas" data-t="estadisticas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Datos</a>
+</nav>
+<main class="wrap">
+  <section data-v="armario">
+    <div class="bar">
+      <input type="search" id="q" placeholder="Buscar por nombre, tienda o material" aria-label="Buscar prendas">
+      <select id="fCol" aria-label="Filtrar por color"></select>
+      <select id="fOca" aria-label="Filtrar por ocasión"></select>
+    </div>
+    <div class="chips" id="fCats" role="group" aria-label="Filtrar por categoría"></div>
+    <div id="vArmario"></div>
+  </section>
+  <section data-v="outfits">
+    <div class="bar" style="justify-content:space-between"><h2>Tus outfits</h2><button class="pri" id="bNewOut" type="button">+ Crear outfit</button></div>
+    <div id="vOutfits"></div>
+  </section>
+  <section data-v="ideas">
+    <div class="panel">
+      <h2>¿Qué me pongo?</h2>
+      <label for="iOca">Ocasión</label>
+      <select id="iOca"></select>
+      <label>Tiempo</label>
+      <div class="seg" id="iClima" role="group" aria-label="Tiempo">
+        <button type="button" data-c="frio">Frío</button><button type="button" data-c="templado" aria-pressed="true">Templado</button><button type="button" data-c="calor">Calor</button>
+      </div>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+        <button class="pri" type="button" id="bSug">Sugerir combinaciones</button>
+      </div>
+    </div>
+    <div id="vIdeas" class="cards"></div>
+  </section>
+  <section data-v="calendario">
+    <div class="calhd"><button class="ghost x" type="button" id="cPrev" aria-label="Mes anterior">‹</button><h2 id="cMes"></h2><button class="ghost x" type="button" id="cNext" aria-label="Mes siguiente">›</button></div>
+    <div class="cal" id="vCal"></div>
+    <p class="note">Toca un día para apuntar lo que te pusiste.</p>
+  </section>
+  <section data-v="estadisticas"><div id="vStats"></div></section>
+</main>
+
+<dialog id="dP">
+  <form method="dialog" id="fP">
+    <div class="dh"><h2 id="dPt">Nueva prenda</h2><button class="ghost x" value="cancel" aria-label="Cerrar">×</button></div>
+    <div class="photo">
+      <div class="ph" id="pPrev"></div>
+      <div>
+        <label for="pFile" style="margin-top:0">Foto</label>
+        <input type="file" id="pFile" accept="image/*">
+        <p class="note" id="pAIs"></p>
+      </div>
+    </div>
+    <div class="f2">
+      <div><label for="pNom">Nombre</label><input id="pNom" required placeholder="Camisa vaquera"></div>
+      <div><label for="pCat">Categoría</label><select id="pCat"></select></div>
+      <div><label for="pCol">Color</label><select id="pCol"></select></div>
+      <div><label for="pTem">Temporada</label><select id="pTem"></select></div>
+      <div><label for="pTie">Tienda</label><input id="pTie" list="tiendas" placeholder="Zara, Mango, vintage…"><datalist id="tiendas"></datalist></div>
+      <div><label for="pMar">Marca</label><input id="pMar" placeholder="Opcional"></div>
+      <div><label for="pMat">Materiales</label><input id="pMat" placeholder="80% algodón, 20% poliéster"></div>
+      <div><label for="pPre">Precio (€)</label><input id="pPre" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Para el coste por uso"></div>
+    </div>
+    <label>Ocasiones</label>
+    <div class="checks" id="pOca"></div>
+    <label for="pNot">Notas</label>
+    <textarea id="pNot" placeholder="Talla, cuidados, con qué combina…"></textarea>
+    <div class="ft">
+      <button type="button" class="danger" id="pDel" hidden>Eliminar</button>
+      <div><button class="ghost" value="cancel">Cancelar</button><button class="pri" type="button" id="pSave">Guardar</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dO">
+  <form method="dialog">
+    <div class="dh"><h2 id="dOt">Nuevo outfit</h2><button class="ghost x" value="cancel" aria-label="Cerrar">×</button></div>
+    <div class="f2">
+      <div><label for="oNom">Nombre</label><input id="oNom" placeholder="Domingo de café"></div>
+      <div><label for="oOca">Ocasión</label><select id="oOca"></select></div>
+    </div>
+    <label>Elige las prendas <span id="oN"></span></label>
+    <div class="picker" id="oPick"></div>
+    <div class="ft">
+      <button type="button" class="danger" id="oDel" hidden>Eliminar</button>
+      <div><button class="ghost" value="cancel">Cancelar</button><button class="pri" type="button" id="oSave">Guardar</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dD">
+  <form method="dialog">
+    <div class="dh"><h2 id="dDt"></h2><button class="ghost x" value="cancel" aria-label="Cerrar">×</button></div>
+    <label for="dOut">Un outfit guardado</label>
+    <select id="dOut"></select>
+    <label>O elige las prendas <span id="dN"></span></label>
+    <div class="picker" id="dPick"></div>
+    <label for="dNota">Nota</label>
+    <input id="dNota" placeholder="Boda de Ana, oficina…">
+    <div class="ft">
+      <button type="button" class="danger" id="dDel" hidden>Borrar el día</button>
+      <div><button class="ghost" value="cancel">Cancelar</button><button class="pri" type="button" id="dSave">Guardar</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dG">
+  <form method="dialog">
+    <div class="dh"><h2>Conectar con GitHub</h2><button class="ghost x" value="cancel" aria-label="Cerrar">×</button></div>
+    <p class="note">Tus datos se guardan en una carpeta propia de esta app dentro de un repositorio <b>privado</b> tuyo, así puedes usar el mismo repositorio para otras apps. Usa un token de acceso con permiso solo para ese repositorio: en GitHub, Settings → Developer settings → Fine-grained tokens, elige el repositorio y da permiso de <b>Contents: Read and write</b>. El token se guarda solo en este dispositivo.</p>
+    <div class="f2">
+      <div><label for="gOwner">Usuario de GitHub</label><input id="gOwner" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div><label for="gRepo">Repositorio de datos</label><input id="gRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SecondBrain"></div>
+      <div><label for="gBranch">Rama</label><input id="gBranch" autocomplete="off" autocapitalize="off" spellcheck="false" value="main"></div>
+      <div><label for="gDir">Carpeta</label><input id="gDir" autocomplete="off" autocapitalize="off" spellcheck="false" value="armario-inteligente"></div>
+      <div><label for="gToken">Token</label><input id="gToken" type="password" autocomplete="off" placeholder="github_pat_…"></div>
+    </div>
+    <p class="note" id="gMsg" role="status"></p>
+    <div class="ft">
+      <button type="button" class="danger" id="gOff" hidden>Desconectar</button>
+      <div><button class="ghost" value="cancel">Cancelar</button><button class="pri" type="button" id="gSave">Guardar y sincronizar</button></div>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
