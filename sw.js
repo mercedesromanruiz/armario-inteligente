@@ -1,11 +1,12 @@
 // Guarda la app en el dispositivo para que funcione sin conexión.
 // Al cambiar cualquier archivo de la app, sube VERSION para que se actualice.
-const VERSION = 'armario-v3';
+const VERSION = 'armario-v4';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
   'fonts/syne-latin-700-normal.woff2', 'fonts/syne-latin-800-normal.woff2',
-  'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2'
+  'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2',
+  'vendor/qrcode.js', 'vendor/jsQR.js'
 ];
 
 self.addEventListener('install', e => {

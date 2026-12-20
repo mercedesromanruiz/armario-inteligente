@@ -107,7 +107,7 @@ function rStats(ps){
    <div class="panel"><h3>Por tienda</h3>${bars(tiendas,tiendas[0]?.[1]||1)}</div>
    <div class="panel"><h3>Por color</h3>${cols.length?`<div class="bars">${cols.map(([l,n])=>`<div class="br"><span><span class="dot" style="${dotCss(l)}"></span> ${esc(l)}</span><i style="width:${n/cols[0][1]*100}%"></i><em>${n}</em></div>`).join('')}</div>`:'<p class="note">Sin datos todavía.</p>'}</div>
    <div class="panel"><h3>Sin estrenar</h3>${nunca.length?`<div class="lst">${nunca.slice(0,8).map(p=>`<div class="li">${ph(p)}<div>${esc(p.nombre)}<span>${esc(cat(p.categoria).n)}</span></div><span></span></div>`).join('')}</div>${nunca.length>8?`<p class="note">y ${nunca.length-8} más</p>`:''}`:'<p class="note">Te has puesto todo lo que tienes. ¡Bien!</p>'}</div>
-   <div class="panel"><h3>Sincronizar con GitHub</h3><p class="note">Guarda prendas, fotos, outfits y calendario en tu repositorio de GitHub, para tenerlos a salvo y en todos tus dispositivos.</p><div class="backup"><button type="button" class="pri" id="bGh">${gh.cfg()?'Ajustes de GitHub':'Conectar con GitHub'}</button>${gh.cfg()?'<button type="button" class="ghost" id="bSyncNow">Sincronizar ahora</button>':''}</div><p class="note" id="syncS">${esc(gh.estado())}</p></div>
+   <div class="panel"><h3>Sincronizar con GitHub</h3><p class="note">Guarda prendas, fotos, outfits y calendario en tu repositorio de GitHub, para tenerlos a salvo y en todos tus dispositivos.</p><div class="backup"><button type="button" class="pri" id="bGh">${gh.cfg()?'Ajustes de GitHub':'Conectar con GitHub'}</button>${gh.cfg()?'<button type="button" class="ghost" id="bSyncNow">Sincronizar ahora</button><button type="button" class="ghost" id="bVinc">Vincular otro dispositivo</button>':''}</div><p class="note" id="syncS">${esc(gh.estado())}</p></div>
    <div class="panel"><h3>Copia de seguridad</h3><p class="note">Descarga todo tu armario en un archivo, o importa uno exportado desde la versión de Claude.</p><div class="backup"><button type="button" class="pri" id="bExp">Exportar</button><label class="filebtn">Importar copia<input type="file" id="fImp" accept=".json,application/json"></label></div><p class="note" id="expS">${esc(S.expMsg||'')}</p></div>
   </div>`;
 }
@@ -426,7 +426,7 @@ const gh=(()=>{
   function olvidarFoto(f){if(!cfg())return;const sub=get(KS,[]);if(sub.includes(f)){set(KS,sub.filter(x=>x!==f));set(KB,[...new Set([...get(KB,[]),f])])}}
   function abrir(){
     const c=cfg()||{};$('gOwner').value=c.owner||'';$('gRepo').value=c.repo||'';$('gBranch').value=c.branch||'main';$('gDir').value=c.carpeta||'armario-inteligente';$('gToken').value=c.token||'';
-    $('gOff').hidden=!cfg();$('gMsg').textContent=estado;$('dG').showModal();
+    $('gOff').hidden=!cfg();$('gMsg').textContent=estado;$('gScanBox').hidden=!!cfg();$('dG').showModal();
   }
   async function guardar(){
     const c={owner:$('gOwner').value.trim(),repo:$('gRepo').value.trim(),branch:$('gBranch').value.trim()||'main',carpeta:$('gDir').value.trim().replace(/^\/+|\/+$/g,'')||'armario-inteligente',token:$('gToken').value.trim()};
@@ -446,10 +446,61 @@ const gh=(()=>{
     addEventListener('online',()=>sincronizar());
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sincronizar()});
   }
-  return {programar,olvidarFoto,abrir,guardar,desconectar,iniciar,sincronizar,cfg,estado:()=>estado};
+  async function conectar(c){
+    const prev=cfg();
+    if(prev&&(prev.owner!==c.owner||prev.repo!==c.repo||prev.carpeta!==c.carpeta)){set(KS,[]);set(KB,[]);set(KH,'')}
+    set(K,c);
+    try{const r=await api('');if(r.ok){const j=await r.json();set(K,{...c,principal:j.default_branch||'main'})}}catch(e){}
+    toast('Conectado a GitHub');render();sincronizar(true);
+  }
+  return {programar,olvidarFoto,abrir,guardar,desconectar,iniciar,sincronizar,cfg,conectar,estado:()=>estado};
 })();
 $('gSave').addEventListener('click',gh.guardar);
 $('gOff').addEventListener('click',gh.desconectar);
+
+/* ---------- vincular dispositivos con un código QR ---------- */
+const vincular=(()=>{
+  const cargar=src=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.append(e)});
+  const b64u=t=>textB64(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const unb64u=t=>b64Text(t.replace(/-/g,'+').replace(/_/g,'/'));
+  let stream=null,loop=0;
+  function enlace(){const c=gh.cfg();return location.origin+location.pathname+'#vincular='+b64u(JSON.stringify({o:c.owner,r:c.repo,b:c.branch,d:c.carpeta,t:c.token}))}
+  function leerEnlace(txt){
+    const m=String(txt).match(/#vincular=([A-Za-z0-9_-]+)/);if(!m)return null;
+    try{const j=JSON.parse(unb64u(m[1]));if(!j.o||!j.r||!j.t)return null;return {owner:j.o,repo:j.r,branch:j.b||'main',carpeta:j.d||'armario-inteligente',token:j.t}}catch{return null}
+  }
+  async function mostrar(){
+    $('dVt').textContent='Vincular otro dispositivo';$('vQR').hidden=false;$('vScan').hidden=true;$('qrBox').textContent='Generando…';$('dV').showModal();
+    try{await cargar('vendor/qrcode.js');const q=qrcode(0,'M');q.addData(enlace());q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+    catch{$('qrBox').textContent='No se pudo generar el código.'}
+  }
+  function parar(){cancelAnimationFrame(loop);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+  async function hecho(c){parar();$('dV').close();$('dG').close();await gh.conectar(c)}
+  async function escanear(){
+    $('dG').close();$('dVt').textContent='Escanear código';$('vQR').hidden=true;$('vScan').hidden=false;$('scanS').textContent='Abriendo la cámara…';$('dV').showModal();
+    try{await cargar('vendor/jsQR.js')}catch{$('scanS').textContent='No se pudo cargar el lector de códigos.';return}
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      const v=$('scanV');v.srcObject=stream;await v.play();$('scanS').textContent='Buscando el código…';
+      const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+      const paso=()=>{
+        if(!stream)return;
+        if(v.readyState>=2){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;x.drawImage(v,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r){const cf=leerEnlace(r.data);if(cf)return hecho(cf);$('scanS').textContent='Ese código no es de esta app.'}}
+        loop=requestAnimationFrame(paso);
+      };paso();
+    }catch{$('scanS').textContent='No se pudo usar la cámara. Haz una foto del código con el botón de abajo.'}
+  }
+  async function deFoto(f){
+    try{await cargar('vendor/jsQR.js');const bmp=await createImageBitmap(await resize(f,1200,.9));const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d');x.drawImage(bmp,0,0);const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);const cf=r&&leerEnlace(r.data);if(cf)return hecho(cf);$('scanS').textContent='No encuentro un código válido en la foto. Prueba más cerca y con buena luz.'}
+    catch{$('scanS').textContent='No se pudo leer la foto.'}
+  }
+  $('dV').addEventListener('close',parar);
+  $('gScan').addEventListener('click',escanear);
+  $('scanF').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)deFoto(f)});
+  // Si se abre la app con el enlace del código (por ejemplo, escaneado con la cámara del móvil)
+  function desdeEnlace(){const cf=leerEnlace(location.hash);if(!cf)return false;history.replaceState(null,'',location.pathname+'#estadisticas');route();gh.conectar(cf);return true}
+  return {mostrar,desdeEnlace};
+})();
 
 /* ---------- instalación ---------- */
 let instEv=null;
@@ -467,6 +518,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#bExp')){exportar();return}
   if(e.target.closest('#bGh')){gh.abrir();return}
   if(e.target.closest('#bSyncNow')){gh.sincronizar(true);return}
+  if(e.target.closest('#bVinc')){vincular.mostrar();return}
   const t=e.target.closest('[data-p],[data-cat],[data-act],[data-eo],[data-hoy-o],[data-hoy-i],[data-save-i],[data-d]');if(!t)return;
   if(t.dataset.p)openP(t.dataset.p);
   else if(t.dataset.cat!==undefined){S.cat=t.dataset.cat;rArmario(prendasList())}
@@ -484,5 +536,6 @@ $('cNext').addEventListener('click',()=>{S.mes=new Date(S.mes.getFullYear(),S.me
 addEventListener('keydown',e=>{if(!document.querySelector('section[data-v=calendario].on')||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')$('cPrev').click();if(e.key==='ArrowRight')$('cNext').click()});
 document.addEventListener('change',e=>{if(e.target.id==='fImp'&&e.target.files[0]){importar(e.target.files[0]);e.target.value=''}});
 
-route();render();boot();
+if(location.hash.startsWith('#vincular='))history.replaceState(null,'',location.pathname+location.hash);
+route();render();boot().then(()=>vincular.desdeEnlace());
 }

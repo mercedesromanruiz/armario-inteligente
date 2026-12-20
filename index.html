@@ -151,10 +151,29 @@
       <div><label for="gToken">Token</label><input id="gToken" type="password" autocomplete="off" placeholder="github_pat_…"></div>
     </div>
     <p class="note" id="gMsg" role="status"></p>
+    <div class="backup" id="gScanBox"><button type="button" class="ghost" id="gScan">Escanear código de otro dispositivo</button></div>
     <div class="ft">
       <button type="button" class="danger" id="gOff" hidden>Desconectar</button>
       <div><button class="ghost" value="cancel">Cancelar</button><button class="pri" type="button" id="gSave">Guardar y sincronizar</button></div>
     </div>
+  </form>
+</dialog>
+
+<dialog id="dV">
+  <form method="dialog">
+    <div class="dh"><h2 id="dVt">Vincular otro dispositivo</h2><button class="ghost x" value="cancel" aria-label="Cerrar">×</button></div>
+    <div id="vQR">
+      <p class="note">En el otro dispositivo abre la app, ve a <b>Datos → Conectar con GitHub → Escanear código</b> y apunta a este código. Quedará conectado a tu repositorio sin escribir nada.</p>
+      <div id="qrBox" style="background:#fff;border-radius:16px;padding:16px;max-width:320px;margin:16px auto"></div>
+      <p class="note">El código contiene tu token: no lo enseñes ni le hagas foto para compartirla.</p>
+    </div>
+    <div id="vScan" hidden>
+      <p class="note">Apunta la cámara al código que muestra el otro dispositivo en <b>Datos → Vincular otro dispositivo</b>.</p>
+      <video id="scanV" playsinline muted style="width:100%;border-radius:16px;background:#000;margin-top:12px;max-height:50vh;object-fit:cover"></video>
+      <p class="note" id="scanS" role="status"></p>
+      <div class="backup"><label class="filebtn">Usar una foto del código<input type="file" id="scanF" accept="image/*" capture="environment"></label></div>
+    </div>
+    <div class="ft"><span></span><div><button class="ghost" value="cancel">Cerrar</button></div></div>
   </form>
 </dialog>
 
